@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <h2><i class="fas fa-chart-line"></i> TradeMaster Pro</h2>
+        </div>
+        <div class="nav-user">
+            <span id="userName">Loading...</span>
+            <span class="balance" id="userBalance">$0.00</span>
+            <button class="btn btn-logout" onclick="logout()">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </button>
+        </div>
+    </nav>
+    
+    <div class="dashboard-container">
+        <!-- Left Panel -->
+        <div class="left-panel">
+            <div class="card">
+                <h3><i class="fas fa-wallet"></i> My Wallet</h3>
+                <div class="wallet-info">
+                    <p><strong>Balance:</strong> <span id="balanceAmount">$10,000.00</span></p>
+                    <p><strong>Wallet Address:</strong></p>
+                    <div class="wallet-input">
+                        <input type="text" id="walletAddress" placeholder="0x...">
+                        <button class="btn btn-small" onclick="updateWallet()">
+                            <i class="fas fa-save"></i> Save
+                        </button>
+                    </div>
+                    <p class="wallet-note">
+                        <i class="fas fa-info-circle"></i> 
+                        Paste your crypto wallet address here
+                    </p>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-exchange-alt"></i> Quick Trade</h3>
+                <div class="trade-form">
+                    <div class="form-group">
+                        <label>Asset:</label>
+                        <select id="tradeAsset">
+                            <option>BTC/USD</option>
+                            <option>ETH/USD</option>
+                            <option>AAPL</option>
+                            <option>TSLA</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Amount:</label>
+                        <input type="number" id="tradeAmount" value="0.1" step="0.01">
+                    </div>
+                    <div class="trade-buttons">
+                        <button class="btn btn-buy" onclick="placeTrade('buy')">
+                            <i class="fas fa-arrow-up"></i> Buy
+                        </button>
+                        <button class="btn btn-sell" onclick="placeTrade('sell')">
+                            <i class="fas fa-arrow-down"></i> Sell
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="card">
+                <h3><i class="fas fa-chart-bar"></i> Market Overview</h3>
+                <div class="market-ticker">
+                    <div class="ticker-item up">BTC: $42,300 <span>+2.3%</span></div>
+                    <div class="ticker-item down">ETH: $2,250 <span>-1.2%</span></div>
+                    <div class="ticker-item up">AAPL: $172.30 <span>+0.5%</span></div>
+                    <div class="ticker-item up">TSLA: $245.67 <span>+3.1%</span></div>
+                </div>
+                
+                <div class="chart-placeholder">
+                    <p><i class="fas fa-chart-line fa-3x"></i></p>
+                    <p>Live Trading Chart</p>
+                    <p class="small-text">(Demo - Would show real chart in production)</p>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-list"></i> My Watchlist</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Price</th>
+                            <th>Change</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="watchlistTable">
+                        <!-- Filled by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Right Panel -->
+        <div class="right-panel">
+            <div class="card">
+                <h3><i class="fas fa-history"></i> Recent Activity</h3>
+                <div class="activity-list" id="activityList">
+                    <!-- Filled by JavaScript -->
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-newspaper"></i> Market News</h3>
+                <div class="news-item">
+                    <strong>Fed holds rates steady</strong>
+                    <p class="small-text">10 minutes ago</p>
+                </div>
+                <div class="news-item">
+                    <strong>Bitcoin ETF inflows hit record</strong>
+                    <p class="small-text">45 minutes ago</p>
+                </div>
+                <div class="news-item">
+                    <strong>Tech stocks rally</strong>
+                    <p class="small-text">2 hours ago</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="footer">
+        <p>Demo Trading Platform • Not for real trading • Data is simulated</p>
+        <p>Backend: MongoDB Cloud • Frontend: HTML/CSS/JS</p>
+    </footer>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+        let userData = null;
+        
+        // Check authentication
+        function checkAuth() {
+            const token = localStorage.getItem('token');
+            const user = localStorage.getItem('user');
+            
+            if (!token || !user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            userData = JSON.parse(user);
+            document.getElementById('userName').textContent = userData.username;
+            document.getElementById('userBalance').textContent = `$${userData.balance.toFixed(2)}`;
+            document.getElementById('balanceAmount').textContent = `$${userData.balance.toFixed(2)}`;
+            
+            if (userData.walletAddress) {
+                document.getElementById('walletAddress').value = userData.walletAddress;
+            }
+            
+            // Load user data
+            loadUserProfile();
+        }
+        
+        async function loadUserProfile() {
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch(`${API_URL}/profile`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    userData = data;
+                    updateUI();
+                }
+            } catch (error) {
+                console.error('Profile load error:', error);
+            }
+        }
+        
+        function updateUI() {
+            document.getElementById('userBalance').textContent = `$${userData.balance.toFixed(2)}`;
+            document.getElementById('balanceAmount').textContent = `$${userData.balance.toFixed(2)}`;
+            
+            if (userData.walletAddress) {
+                document.getElementById('walletAddress').value = userData.walletAddress;
+            }
+            
+            // Update watchlist table (demo data)
+            const watchlistData = [
+                { symbol: 'BTC/USD', price: 42300, change: 2.34 },
+                { symbol: 'ETH/USD', price: 2250, change: -1.56 },
+                { symbol: 'AAPL', price: 172.30, change: 0.42 },
+                { symbol: 'TSLA', price: 245.67, change: 3.21 }
+            ];
+            
+            const watchlistTable = document.getElementById('watchlistTable');
+            watchlistTable.innerHTML = watchlistData.map(item => `
+                <tr>
+                    <td><strong>${item.symbol}</strong></td>
+                    <td>$${item.price.toLocaleString()}</td>
+                    <td class="${item.change >= 0 ? 'text-success' : 'text-danger'}">
+                        ${item.change >= 0 ? '+' : ''}${item.change}%
+                    </td>
+                    <td>
+                        <button class="btn btn-small">Trade</button>
+                    </td>
+                </tr>
+            `).join('');
+            
+            // Update activity list
+            const activities = [
+                { action: 'Logged in', time: 'Just now' },
+                { action: 'Wallet address updated', time: 'Yesterday' },
+                { action: 'Balance checked', time: '2 days ago' }
+            ];
+            
+            const activityList = document.getElementById('activityList');
+            activityList.innerHTML = activities.map(activity => `
+                <div class="activity-item">
+                    <i class="fas fa-circle"></i>
+                    <span>${activity.action}</span>
+                    <span class="activity-time">${activity.time}</span>
+                </div>
+            `).join('');
+        }
+        
+        async function updateWallet() {
+            const walletAddress = document.getElementById('walletAddress').value;
+            const token = localStorage.getItem('token');
+            
+            if (!walletAddress) {
+                alert('Please enter a wallet address');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/wallet`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ walletAddress })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert('✅ Wallet address updated successfully');
+                    userData.walletAddress = walletAddress;
+                } else {
+                    alert(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                alert('❌ Server error');
+            }
+        }
+        
+        function placeTrade(type) {
+            const asset = document.getElementById('tradeAsset').value;
+            const amount = document.getElementById('tradeAmount').value;
+            
+            alert(`🚀 ${type.toUpperCase()} order placed for ${amount} ${asset}`);
+            // In a real app, this would call the backend API
+        }
+        
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        }
+        
+        // Initialize on page load
+        window.onload = checkAuth;
+    </script>
+</body>
+</html>
